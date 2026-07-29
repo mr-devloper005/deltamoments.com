@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import {
-  ArrowRight, Bookmark, Building2, Camera, ChevronRight, FileText, Image as ImageIcon,
-  MapPin, Megaphone, MessageSquare, Search, Share2, Star, ThumbsUp, UserRound,
+  ArrowRight, ChevronLeft, ChevronRight, ChevronUp, ChevronDown as ChevDown,
+  Clock, Eye, FileText, MessageSquare, Search, TrendingUp,
 } from 'lucide-react'
 import type { SitePost } from '@/lib/site-connector'
 import type { HomeTimeSection } from '@/lib/task-data'
@@ -16,20 +16,6 @@ type HomeSectionProps = {
   primaryRoute: string
   posts: SitePost[]
   timeSections: HomeTimeSection[]
-}
-
-const taskIcon: Record<TaskKey, typeof FileText> = {
-  article: FileText,
-  listing: Building2,
-  classified: Megaphone,
-  image: ImageIcon,
-  sbm: Bookmark,
-  pdf: FileText,
-  profile: UserRound,
-}
-
-function taskLabel(task: TaskKey) {
-  return SITE_CONFIG.tasks.find((item) => item.key === task)?.label || task
 }
 
 function getExcerpt(post?: SitePost | null, limit = 130) {
@@ -50,59 +36,21 @@ function categoryOf(post?: SitePost | null) {
   return (typeof content.category === 'string' && content.category) || post?.tags?.[0] || ''
 }
 
-// Stable hash so derived ratings/counts stay consistent between renders.
-function hashStr(value: string) {
-  let h = 0
-  for (let i = 0; i < value.length; i += 1) h = (h * 31 + value.charCodeAt(i)) >>> 0
-  return h
+function authorOf(post?: SitePost | null) {
+  return post?.authorName || 'Editorial Team'
 }
 
-// Prefer real rating/review data when present, else a stable display value so
-// the Yelp-style star UI always reads well. (Wire to real fields when ready.)
-function ratingOf(post: SitePost) {
-  const content = post?.content && typeof post.content === 'object' ? (post.content as Record<string, unknown>) : {}
-  const real = Number(content.rating)
-  if (real >= 1 && real <= 5) return Math.round(real * 10) / 10
-  const h = hashStr(post.slug || post.id || post.title || 'x')
-  return Math.round((3.7 + (h % 13) / 10) * 10) / 10 // 3.7 – 4.9
-}
-
-function reviewsOf(post: SitePost) {
-  const content = post?.content && typeof post.content === 'object' ? (post.content as Record<string, unknown>) : {}
-  const real = Number(content.reviewCount ?? content.reviews)
-  if (real > 0) return Math.floor(real)
-  return 6 + (hashStr((post.slug || post.title || 'x') + 'r') % 480)
-}
-
-function Stars({ rating, className = 'h-4 w-4' }: { rating: number; className?: string }) {
-  const rounded = Math.round(rating)
-  return (
-    <span className="inline-flex items-center gap-[3px]" aria-label={`${rating} out of 5`}>
-      {[0, 1, 2, 3, 4].map((i) => (
-        <Star
-          key={i}
-          className={`${className} ${i < rounded ? 'fill-[var(--slot4-accent)] text-[var(--slot4-accent)]' : 'fill-[var(--editable-border)] text-[var(--editable-border)]'}`}
-        />
-      ))}
-    </span>
-  )
-}
-
-function RatingRow({ post }: { post: SitePost }) {
-  const rating = ratingOf(post)
-  return (
-    <div className="mt-2 flex items-center gap-2">
-      <Stars rating={rating} className="h-4 w-4" />
-      <span className="text-sm font-semibold text-[var(--slot4-page-text)]">{rating.toFixed(1)}</span>
-      <span className="text-sm text-[var(--slot4-muted-text)]">({reviewsOf(post)})</span>
-    </div>
-  )
+function dateOf(post?: SitePost | null) {
+  if (!post?.publishedAt) return ''
+  try {
+    return new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(post.publishedAt))
+  } catch {
+    return ''
+  }
 }
 
 const container = 'mx-auto w-full max-w-[var(--editable-container)] px-4 sm:px-6 lg:px-8'
 
-/* ----------------------------- Hero banner ----------------------------- */
-// Latest posts' real images (newest first, deduped, placeholders dropped).
 function latestPostImages(posts: SitePost[], max = 8) {
   const seen = new Set<string>()
   const out: string[] = []
@@ -116,8 +64,6 @@ function latestPostImages(posts: SitePost[], max = 8) {
   return out
 }
 
-// Merge the primary feed with the time-window feeds so home always has content,
-// even when one source comes back empty for this site.
 function dedupePosts(posts: SitePost[]) {
   const seen = new Set<string>()
   const out: SitePost[] = []
@@ -130,209 +76,311 @@ function dedupePosts(posts: SitePost[]) {
   return out
 }
 
-export function EditableHomeHero({ primaryTask, primaryRoute, posts, timeSections }: HomeSectionProps) {
-  const pool = dedupePosts([...posts, ...timeSections.flatMap((section) => section.posts)])
-  const heroImages = latestPostImages(pool)
-  const heroTitle = pagesContent.home.hero.title?.join(' ') || `Discover the best of ${SITE_CONFIG.name}`
-  const categories = SITE_CONFIG.tasks.filter((task) => task.enabled).slice(0, 6)
+/* ========================= Flash Story Ticker ========================= */
+function FlashTicker({ posts, primaryTask, primaryRoute }: { posts: SitePost[]; primaryTask: TaskKey; primaryRoute: string }) {
+  const items = posts.slice(0, 10)
+  if (!items.length) return null
 
   return (
-    <section className="relative">
-      <div className="relative h-[440px] w-full overflow-hidden sm:h-[520px] lg:h-[560px]">
-        <EditableHeroCollage images={heroImages} />
-        <div className="absolute inset-0 bg-black/25" />
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,0.82)_0%,rgba(0,0,0,0.5)_45%,rgba(0,0,0,0.2)_100%)]" />
-        <div className={`relative flex h-full flex-col justify-center ${container}`}>
-          <div className="max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-white/80">{pagesContent.home.hero.badge || 'Welcome'}</p>
-            <h1 className="mt-3 text-balance text-4xl font-extrabold leading-[1.05] tracking-[-0.02em] text-white sm:text-5xl lg:text-6xl">
-              {heroTitle}
-            </h1>
-            <p className="mt-4 max-w-xl text-base text-white/90 sm:text-lg">{pagesContent.home.hero.description}</p>
+    <div className="border-b border-[var(--editable-border)] bg-white">
+      <div className={`flex items-center ${container}`}>
+        <span className="flex shrink-0 items-center gap-2 bg-[var(--slot4-accent)] px-4 py-2.5 text-sm font-bold text-white">
+          <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-white" />
+          FLASH STORY
+        </span>
+        <div className="min-w-0 flex-1 overflow-hidden">
+          <div className="ticker-animate flex items-center whitespace-nowrap">
+            {[...items, ...items].map((post, i) => (
+              <Link
+                key={`${post.slug}-${i}`}
+                href={postHref(primaryTask, post, primaryRoute)}
+                className="inline-flex items-center gap-3 px-6 py-2.5 text-sm font-medium text-gray-700 transition hover:text-[var(--slot4-accent)]"
+              >
+                {getEditablePostImage(post) && !getEditablePostImage(post).includes('placeholder') ? (
+                  <img src={getEditablePostImage(post)} alt="" className="h-6 w-6 rounded object-cover" />
+                ) : null}
+                <span className="max-w-[300px] truncate">{post.title}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
 
-            <form action="/search" className="mt-7 flex w-full max-w-xl overflow-hidden rounded-full bg-white shadow-[0_10px_40px_rgba(0,0,0,0.35)]">
-              <div className="flex flex-1 items-center gap-2.5 px-5">
-                <Search className="h-5 w-5 shrink-0 text-[var(--slot4-muted-text)]" />
-                <input
-                  name="q"
-                  placeholder="Search posts, places, topics…"
-                  className="w-full bg-transparent py-4 text-sm text-[var(--slot4-page-text)] outline-none placeholder:text-[var(--slot4-muted-text)]"
-                />
-              </div>
-              <button className="shrink-0 bg-[var(--slot4-accent)] px-6 text-sm font-bold text-white transition hover:brightness-95 sm:px-8">
-                Search
-              </button>
-            </form>
+/* ========================= Hero: Main Story + Editor's Picks + Trending ========================= */
+export function EditableHomeHero({ primaryTask, primaryRoute, posts, timeSections }: HomeSectionProps) {
+  const pool = dedupePosts([...posts, ...timeSections.flatMap((s) => s.posts)])
+  const mainPost = pool[0]
+  const editorPicks = pool.slice(1, 3)
+  const trending = pool.slice(3, 8)
 
-            <div className="mt-6 flex flex-wrap gap-2.5">
-              {categories.map((task) => (
-                <Link
-                  key={task.key}
-                  href={task.route}
-                  className="rounded-full border border-white/30 bg-white/10 px-4 py-1.5 text-sm font-medium text-white backdrop-blur-sm transition hover:bg-white/20"
-                >
-                  {task.label}
+  return (
+    <section>
+      <FlashTicker posts={pool} primaryTask={primaryTask} primaryRoute={primaryRoute} />
+
+      <div className="bg-white">
+        <div className={`grid gap-5 py-6 lg:grid-cols-[1fr_340px_280px] ${container}`}>
+          {/* Main Story */}
+          <div>
+            <h2 className="mb-4 text-xl font-bold text-gray-900">
+              Main Story
+              <span className="ml-2 inline-flex gap-1">
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded border border-gray-300 text-gray-400"><ChevronLeft className="h-4 w-4" /></span>
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded border border-gray-300 text-gray-400"><ChevronRight className="h-4 w-4" /></span>
+              </span>
+            </h2>
+            {mainPost ? (
+              <Link href={postHref(primaryTask, mainPost, primaryRoute)} className="group block">
+                <div className="card-img-zoom relative aspect-[16/9] overflow-hidden rounded-md bg-gray-200">
+                  <img
+                    src={getEditablePostImage(mainPost)}
+                    alt={mainPost.title}
+                    className="h-full w-full object-cover"
+                    loading="eager"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                  {categoryOf(mainPost) ? (
+                    <span className="absolute left-4 top-4 rounded bg-[var(--slot4-accent)] px-3 py-1 text-xs font-bold text-white">
+                      {categoryOf(mainPost)}
+                    </span>
+                  ) : null}
+                  <div className="absolute inset-x-0 bottom-0 p-5">
+                    <h3 className="text-2xl font-bold leading-tight text-white drop-shadow-lg sm:text-3xl">
+                      {mainPost.title}
+                    </h3>
+                    <p className="mt-2 line-clamp-2 text-sm text-white/80">{getExcerpt(mainPost, 180)}</p>
+                    <div className="mt-3 flex items-center gap-3 text-xs text-white/70">
+                      <span>{authorOf(mainPost)}</span>
+                      {dateOf(mainPost) ? <><span>&middot;</span><span>{dateOf(mainPost)}</span></> : null}
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            ) : null}
+          </div>
+
+          {/* Editor's Picks */}
+          <div>
+            <h2 className="mb-4 text-xl font-bold text-gray-900">
+              Editor&rsquo;s Picks
+              <span className="ml-1 inline-block h-[3px] w-8 translate-y-[-2px] bg-[var(--slot4-accent)]" />
+            </h2>
+            <div className="grid gap-4">
+              {editorPicks.map((post) => (
+                <Link key={post.slug || post.id} href={postHref(primaryTask, post, primaryRoute)} className="group block">
+                  <div className="card-img-zoom relative aspect-[16/10] overflow-hidden rounded-md bg-gray-200">
+                    <img src={getEditablePostImage(post)} alt={post.title} className="h-full w-full object-cover" loading="lazy" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                    {categoryOf(post) ? (
+                      <span className="absolute left-3 top-3 rounded bg-[var(--slot4-accent)] px-2 py-0.5 text-[10px] font-bold text-white">{categoryOf(post)}</span>
+                    ) : null}
+                    <div className="absolute inset-x-0 bottom-0 p-3">
+                      <h4 className="line-clamp-2 text-sm font-bold leading-snug text-white">{post.title}</h4>
+                      <p className="mt-1 text-[11px] text-white/60">{authorOf(post)} &middot; {dateOf(post)}</p>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Trending Story */}
+          <div>
+            <h2 className="mb-4 flex items-center justify-between text-xl font-bold text-gray-900">
+              Trending Story
+              <span className="flex gap-0.5">
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded border border-gray-300 text-gray-400"><ChevronUp className="h-3.5 w-3.5" /></span>
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded border border-gray-300 text-gray-400"><ChevDown className="h-3.5 w-3.5" /></span>
+              </span>
+            </h2>
+            <div className="grid gap-3">
+              {trending.map((post, i) => (
+                <Link key={post.slug || post.id} href={postHref(primaryTask, post, primaryRoute)} className="group flex gap-3">
+                  <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md bg-gray-200">
+                    <img src={getEditablePostImage(post)} alt="" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" loading="lazy" />
+                    <span className="absolute bottom-1 left-1 flex h-5 w-5 items-center justify-center rounded bg-[var(--slot4-accent)] text-[10px] font-bold text-white">{i + 1}</span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    {categoryOf(post) ? (
+                      <span className="text-[10px] font-bold uppercase text-[var(--slot4-accent)]">{categoryOf(post)}</span>
+                    ) : null}
+                    <h4 className="line-clamp-2 text-sm font-bold leading-snug text-gray-800 group-hover:text-[var(--slot4-accent)]">{post.title}</h4>
+                  </div>
                 </Link>
               ))}
             </div>
           </div>
         </div>
-        {heroImages.length ? (
-          <p className="absolute bottom-4 left-4 text-xs font-medium text-white/70 sm:left-8">Latest on {SITE_CONFIG.name}</p>
-        ) : null}
-      </div>
-      {/* Quick stat strip under hero (Yelp-like trust band) */}
-      <div className="border-b border-[var(--editable-border)] bg-[var(--slot4-surface-bg)]">
-        <div className={`flex flex-wrap items-center justify-center gap-x-10 gap-y-2 py-4 text-sm text-[var(--slot4-muted-text)] ${container}`}>
-          <span className="inline-flex items-center gap-2"><Star className="h-4 w-4 fill-[var(--slot4-accent)] text-[var(--slot4-accent)]" /> Trusted reviews</span>
-          <span className="inline-flex items-center gap-2"><MapPin className="h-4 w-4 text-[var(--slot4-accent)]" /> Local discovery</span>
-          <span className="hidden items-center gap-2 sm:inline-flex"><ThumbsUp className="h-4 w-4 text-[var(--slot4-accent)]" /> Updated daily</span>
-          <Link href={primaryRoute} className="inline-flex items-center gap-1 font-semibold text-[var(--slot4-accent)] hover:underline">
-            Browse {taskLabel(primaryTask).toLowerCase()} <ChevronRight className="h-4 w-4" />
-          </Link>
-        </div>
       </div>
     </section>
   )
 }
 
-/* -------------------------- Browse by category -------------------------- */
-export function EditableStoryRail({ primaryRoute }: HomeSectionProps) {
-  const categories = SITE_CONFIG.tasks.filter((task) => task.enabled)
-  if (!categories.length) return null
-  return (
-    <section className="bg-[var(--slot4-surface-bg)]">
-      <div className={`py-12 sm:py-14 ${container}`}>
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-extrabold tracking-[-0.01em] sm:text-3xl">Browse by category</h2>
-            <p className="mt-2 text-[var(--slot4-muted-text)]">Jump straight to what you’re looking for.</p>
-          </div>
-          <Link href={primaryRoute} className="hidden items-center gap-1 text-sm font-semibold text-[var(--slot4-accent)] hover:underline sm:inline-flex">
-            See all <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-        <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {categories.map((task) => {
-            const Icon = taskIcon[task.key] || FileText
-            return (
-              <Link
-                key={task.key}
-                href={task.route}
-                className="group flex flex-col items-center gap-3 rounded-xl border border-[var(--editable-border)] bg-[var(--slot4-surface-bg)] px-3 py-6 text-center transition duration-300 hover:-translate-y-1 hover:border-[var(--slot4-accent)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.10)]"
-              >
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--slot4-accent-soft)] text-[var(--slot4-accent)] transition group-hover:scale-105">
-                  <Icon className="h-6 w-6" />
-                </span>
-                <span className="text-sm font-semibold text-[var(--slot4-page-text)]">{task.label}</span>
-              </Link>
-            )
-          })}
-        </div>
-      </div>
-    </section>
-  )
-}
+/* ========================= Featured Story Row ========================= */
+export function EditableStoryRail({ primaryTask, primaryRoute, posts }: HomeSectionProps) {
+  const featured = posts.slice(0, 5)
+  if (!featured.length) return null
 
-/* ---------------------------- Recent activity --------------------------- */
-function ActivityCard({ post, href }: { post: SitePost; href: string }) {
-  const category = categoryOf(post)
-  const image = getEditablePostImage(post)
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border border-[var(--editable-border)] bg-[var(--slot4-surface-bg)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_8px_28px_rgba(0,0,0,0.12)]">
-      <div className="flex items-center gap-3 px-4 pt-4">
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--slot4-accent-soft)] text-[var(--slot4-accent)]">
-          <Camera className="h-4 w-4" />
-        </span>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-[var(--slot4-page-text)]">{category || 'New post'}</p>
-        </div>
-      </div>
-      <Link href={href} className="group mt-3 block">
-        <div className="relative aspect-[3/2] overflow-hidden bg-[var(--slot4-media-bg)]">
-          <img src={image} alt={post.title} className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" loading="lazy" />
-        </div>
-      </Link>
-      <div className="flex flex-1 flex-col px-4 py-4">
-        <Link href={href} className="text-lg font-bold leading-snug tracking-[-0.01em] text-[var(--slot4-page-text)] hover:text-[var(--slot4-accent)]">
-          {post.title}
-        </Link>
-        <RatingRow post={post} />
-        <p className="mt-2 line-clamp-2 flex-1 text-sm leading-6 text-[var(--slot4-muted-text)]">{getExcerpt(post, 140)}</p>
-        <Link href={href} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-[var(--slot4-accent)] hover:underline">
-          Read more
-        </Link>
-      </div>
-      <div className="flex items-center gap-6 border-t border-[var(--editable-border)] px-4 py-3 text-[var(--slot4-muted-text)]">
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium"><ThumbsUp className="h-4 w-4" /> Helpful</span>
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium"><MessageSquare className="h-4 w-4" /> Comment</span>
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium"><Share2 className="h-4 w-4" /> Share</span>
-      </div>
-    </article>
-  )
-}
-
-export function EditableMagazineSplit({ primaryTask, primaryRoute, posts, timeSections }: HomeSectionProps) {
-  const activity = dedupePosts([...posts, ...timeSections.flatMap((section) => section.posts)]).slice(0, 9)
-  if (!activity.length) return null
-  return (
-    <section className="bg-[var(--slot4-warm)]">
-      <div className={`py-14 sm:py-16 ${container}`}>
-        <div className="text-center">
-          <h2 className="text-3xl font-extrabold tracking-[-0.01em] sm:text-4xl">Recent activity</h2>
-          <p className="mx-auto mt-3 max-w-2xl text-[var(--slot4-muted-text)]">
-            The latest posts, reviews and finds from across {SITE_CONFIG.name}.
-          </p>
-        </div>
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {activity.map((post) => (
-            <ActivityCard key={post.id || post.slug} post={post} href={postHref(primaryTask, post, primaryRoute)} />
+    <section className="bg-white">
+      <div className={`py-8 ${container}`}>
+        <h2 className="mb-5 text-xl font-bold text-gray-900">
+          Featured Story
+          <span className="ml-1 inline-block h-[3px] w-8 translate-y-[-2px] bg-[var(--slot4-accent)]" />
+        </h2>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          {featured.map((post) => (
+            <Link key={post.slug || post.id} href={postHref(primaryTask, post, primaryRoute)} className="group block">
+              <div className="card-img-zoom relative aspect-[4/3] overflow-hidden rounded-md bg-gray-200">
+                <img src={getEditablePostImage(post)} alt={post.title} className="h-full w-full object-cover" loading="lazy" />
+                {categoryOf(post) ? (
+                  <span className="absolute left-2 top-2 rounded bg-[var(--slot4-accent)] px-2 py-0.5 text-[10px] font-bold text-white">{categoryOf(post)}</span>
+                ) : null}
+              </div>
+              <h3 className="mt-2 line-clamp-2 text-sm font-bold leading-snug text-gray-800 group-hover:text-[var(--slot4-accent)]">
+                {post.title}
+              </h3>
+              <p className="mt-1 text-xs text-gray-500">
+                {authorOf(post)} &middot; {dateOf(post)}
+              </p>
+            </Link>
           ))}
         </div>
-        <div className="mt-10 text-center">
-          <Link href={primaryRoute} className="inline-flex items-center gap-2 rounded-lg border border-[var(--editable-border)] bg-[var(--slot4-surface-bg)] px-6 py-3 text-sm font-bold text-[var(--slot4-page-text)] transition hover:border-[var(--slot4-accent)] hover:text-[var(--slot4-accent)]">
-            Show more activity <ChevronRight className="h-4 w-4" />
-          </Link>
-        </div>
       </div>
     </section>
   )
 }
 
-/* --------------------- Time-based discovery sections -------------------- */
-function CompactCard({ post, href }: { post: SitePost; href: string }) {
-  const category = categoryOf(post)
-  const image = getEditablePostImage(post)
+/* ========================= Article Grid + Sidebar ========================= */
+function ArticleCard({ post, href, showExcerpt = false }: { post: SitePost; href: string; showExcerpt?: boolean }) {
   return (
-    <Link
-      href={href}
-      className="group flex flex-col overflow-hidden rounded-xl border border-[var(--editable-border)] bg-[var(--slot4-surface-bg)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_8px_28px_rgba(0,0,0,0.12)]"
-    >
-      <div className="relative aspect-[3/2] overflow-hidden bg-[var(--slot4-media-bg)]">
-        <img src={image} alt={post.title} className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" loading="lazy" />
-        {category ? (
-          <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-[var(--slot4-page-text)] shadow-sm">{category}</span>
+    <Link href={href} className="group block overflow-hidden rounded-md border border-[var(--editable-border)] bg-white transition hover:shadow-md">
+      <div className="card-img-zoom relative aspect-[16/10] overflow-hidden bg-gray-200">
+        <img src={getEditablePostImage(post)} alt={post.title} className="h-full w-full object-cover" loading="lazy" />
+        {categoryOf(post) ? (
+          <span className="absolute left-3 top-3 rounded bg-[var(--slot4-accent)] px-2 py-0.5 text-[10px] font-bold text-white">{categoryOf(post)}</span>
         ) : null}
       </div>
-      <div className="flex flex-1 flex-col p-4">
-        <h3 className="line-clamp-2 text-base font-bold leading-snug tracking-[-0.01em] text-[var(--slot4-page-text)] group-hover:text-[var(--slot4-accent)]">
+      <div className="p-4">
+        <h3 className="line-clamp-2 text-base font-bold leading-snug text-gray-900 group-hover:text-[var(--slot4-accent)]">
           {post.title}
         </h3>
-        <RatingRow post={post} />
-        <p className="mt-2 line-clamp-2 flex-1 text-sm leading-6 text-[var(--slot4-muted-text)]">{getExcerpt(post, 110)}</p>
+        {showExcerpt ? (
+          <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-gray-600">{getExcerpt(post, 160)}</p>
+        ) : null}
+        <div className="mt-3 flex items-center gap-2 text-xs text-gray-500">
+          <span>{authorOf(post)}</span>
+          {dateOf(post) ? <><span>&middot;</span><span>{dateOf(post)}</span></> : null}
+        </div>
+        <span className="mt-2 inline-block text-sm font-bold text-[var(--slot4-accent)]">Read More</span>
       </div>
     </Link>
   )
 }
 
-const sectionCopy: Record<string, { eyebrow: string; title: string }> = {
-  spotlight: { eyebrow: 'Fresh this week', title: 'New in the last 7 days' },
-  browse: { eyebrow: 'Trending now', title: 'Popular this month' },
-  index: { eyebrow: 'Evergreen', title: 'From the archive' },
+function SidebarCard({ post, href }: { post: SitePost; href: string }) {
+  return (
+    <Link href={href} className="group block overflow-hidden rounded-md border border-[var(--editable-border)] bg-white transition hover:shadow-md">
+      <div className="card-img-zoom relative aspect-[16/9] overflow-hidden bg-gray-200">
+        <img src={getEditablePostImage(post)} alt={post.title} className="h-full w-full object-cover" loading="lazy" />
+        {categoryOf(post) ? (
+          <span className="absolute left-2 top-2 rounded bg-[var(--slot4-accent)] px-2 py-0.5 text-[10px] font-bold text-white">{categoryOf(post)}</span>
+        ) : null}
+      </div>
+      <div className="p-3">
+        <h4 className="line-clamp-2 text-sm font-bold leading-snug text-gray-900 group-hover:text-[var(--slot4-accent)]">{post.title}</h4>
+        <p className="mt-1 text-xs text-gray-500">{authorOf(post)} &middot; {dateOf(post)}</p>
+      </div>
+    </Link>
+  )
+}
+
+export function EditableMagazineSplit({ primaryTask, primaryRoute, posts, timeSections }: HomeSectionProps) {
+  const pool = dedupePosts([...posts, ...timeSections.flatMap((s) => s.posts)])
+  const gridPosts = pool.slice(5, 14)
+  const sidebarPosts = pool.slice(0, 4)
+
+  if (!gridPosts.length) return null
+
+  return (
+    <section className="bg-[var(--slot4-page-bg)]">
+      <div className={`grid gap-6 py-8 lg:grid-cols-[1fr_320px] ${container}`}>
+        {/* Main content grid */}
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {gridPosts.map((post) => (
+            <ArticleCard
+              key={post.slug || post.id}
+              post={post}
+              href={postHref(primaryTask, post, primaryRoute)}
+              showExcerpt
+            />
+          ))}
+        </div>
+
+        {/* Sidebar */}
+        <aside className="space-y-5">
+          {/* Search box */}
+          <div className="rounded-md border border-[var(--editable-border)] bg-white p-4">
+            <form action="/search" className="flex">
+              <input
+                name="q"
+                type="search"
+                placeholder="Search ..."
+                className="min-w-0 flex-1 rounded-l border border-r-0 border-gray-300 px-3 py-2 text-sm outline-none"
+              />
+              <button type="submit" className="rounded-r bg-[var(--slot4-accent)] px-4 py-2 text-sm font-bold text-white transition hover:brightness-110">Search</button>
+            </form>
+          </div>
+
+          {/* Sidebar featured posts */}
+          {sidebarPosts.map((post) => (
+            <SidebarCard
+              key={post.slug || post.id}
+              post={post}
+              href={postHref(primaryTask, post, primaryRoute)}
+            />
+          ))}
+        </aside>
+      </div>
+    </section>
+  )
+}
+
+/* ========================= Time Collections (Latest, Trending, Archive) ========================= */
+function CompactCard({ post, href }: { post: SitePost; href: string }) {
+  return (
+    <Link
+      href={href}
+      className="group block overflow-hidden rounded-md border border-[var(--editable-border)] bg-white transition hover:shadow-md"
+    >
+      <div className="card-img-zoom relative aspect-[16/10] overflow-hidden bg-gray-200">
+        <img src={getEditablePostImage(post)} alt={post.title} className="h-full w-full object-cover" loading="lazy" />
+        {categoryOf(post) ? (
+          <span className="absolute left-2 top-2 rounded bg-[var(--slot4-accent)] px-2 py-0.5 text-[10px] font-bold text-white">{categoryOf(post)}</span>
+        ) : null}
+      </div>
+      <div className="p-4">
+        <h3 className="line-clamp-2 text-sm font-bold leading-snug text-gray-900 group-hover:text-[var(--slot4-accent)]">
+          {post.title}
+        </h3>
+        <div className="mt-2 flex items-center gap-2 text-xs text-gray-500">
+          <span>{authorOf(post)}</span>
+          {dateOf(post) ? <><span>&middot;</span><span>{dateOf(post)}</span></> : null}
+        </div>
+      </div>
+    </Link>
+  )
+}
+
+const sectionCopy: Record<string, { title: string; icon: typeof Clock }> = {
+  spotlight: { title: 'Latest Articles', icon: Clock },
+  browse: { title: 'Trending Now', icon: TrendingUp },
+  index: { title: 'From the Archive', icon: Eye },
 }
 
 export function EditableTimeCollections({ primaryTask, primaryRoute, posts, timeSections }: HomeSectionProps) {
-  // Use the real time windows; fall back to slicing posts so the page stays full.
   const sections =
     timeSections.length > 0
       ? timeSections
@@ -342,27 +390,29 @@ export function EditableTimeCollections({ primaryTask, primaryRoute, posts, time
           { key: 'index', posts: posts.slice(16, 24), href: primaryRoute },
         ] as Pick<HomeTimeSection, 'key' | 'posts' | 'href'>[])
 
-  const visible = sections.filter((section) => section.posts.length)
+  const visible = sections.filter((s) => s.posts.length)
   if (!visible.length) return null
 
   return (
     <>
-      {visible.map((section, index) => {
-        const copy = sectionCopy[section.key] || { eyebrow: 'Discover', title: 'More to explore' }
+      {visible.map((section) => {
+        const copy = sectionCopy[section.key] || { title: 'More Stories', icon: FileText }
+        const Icon = copy.icon
         return (
-          <section key={section.key} className={index % 2 === 0 ? 'bg-[var(--slot4-surface-bg)]' : 'bg-[var(--slot4-warm)]'}>
-            <div className={`py-12 sm:py-14 ${container}`}>
-              <div className="flex items-end justify-between gap-4">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--slot4-accent)]">{copy.eyebrow}</p>
-                  <h2 className="mt-2 text-2xl font-extrabold tracking-[-0.01em] sm:text-3xl">{copy.title}</h2>
-                </div>
-                <Link href={section.href || primaryRoute} className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-[var(--slot4-accent)] hover:underline">
-                  See all <ArrowRight className="h-4 w-4" />
+          <section key={section.key} className="bg-[var(--slot4-page-bg)]">
+            <div className={`py-8 ${container}`}>
+              <div className="mb-5 flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-xl font-bold text-gray-900">
+                  <Icon className="h-5 w-5 text-[var(--slot4-accent)]" />
+                  {copy.title}
+                  <span className="ml-1 inline-block h-[3px] w-8 translate-y-[-2px] bg-[var(--slot4-accent)]" />
+                </h2>
+                <Link href={section.href || primaryRoute} className="flex items-center gap-1 text-sm font-bold text-[var(--slot4-accent)] hover:underline">
+                  View All <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
-              <div className="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {section.posts.slice(0, 8).map((post) => (
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                {section.posts.slice(0, 10).map((post) => (
                   <CompactCard key={post.id || post.slug} post={post} href={postHref(primaryTask, post, primaryRoute)} />
                 ))}
               </div>
@@ -374,23 +424,23 @@ export function EditableTimeCollections({ primaryTask, primaryRoute, posts, time
   )
 }
 
-/* -------------------------------- CTA band ------------------------------ */
+/* ========================= CTA Band ========================= */
 export function EditableHomeCta() {
   return (
-    <section id="get-app" className="scroll-mt-24 bg-[var(--slot4-accent)]">
-      <div className={`flex flex-col items-center gap-6 py-16 text-center sm:py-20 ${container}`}>
-        <h2 className="max-w-2xl text-3xl font-extrabold tracking-[-0.01em] text-white sm:text-4xl">
-          Got something worth sharing?
+    <section className="bg-[var(--slot4-accent)]">
+      <div className={`flex flex-col items-center gap-5 py-14 text-center sm:py-16 ${container}`}>
+        <h2 className="editable-display max-w-2xl text-3xl font-bold text-white sm:text-4xl">
+          Share Your Expertise with the Community
         </h2>
-        <p className="max-w-xl text-base text-white/90 sm:text-lg">
-          Add your business, post a listing, or share a story — and reach the {SITE_CONFIG.name} community.
+        <p className="max-w-xl text-base text-white/90">
+          Contribute articles, submit listings, or share your knowledge with readers across {SITE_CONFIG.name}.
         </p>
-        <div className="flex flex-wrap justify-center gap-4">
-          <Link href="/create" className="inline-flex items-center gap-2 rounded-lg bg-white px-7 py-3 text-sm font-bold text-[var(--slot4-accent)] transition hover:brightness-95">
-            Create a post
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link href="/create" className="rounded bg-white px-6 py-3 text-sm font-bold text-[var(--slot4-accent)] transition hover:bg-gray-100">
+            Start Writing
           </Link>
-          <Link href="/contact" className="inline-flex items-center gap-2 rounded-lg border border-white/60 px-7 py-3 text-sm font-bold text-white transition hover:bg-white/10">
-            Contact us
+          <Link href="/contact" className="rounded border-2 border-white px-6 py-3 text-sm font-bold text-white transition hover:bg-white/10">
+            Contact Us
           </Link>
         </div>
       </div>
