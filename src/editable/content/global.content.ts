@@ -3,12 +3,12 @@ import { slot4BrandConfig } from '@/editable/theme/brand.config'
 export const globalContent = {
   site: {
     name: slot4BrandConfig.siteName,
-    tagline: slot4BrandConfig.tagline || 'Independent reading platform',
+    tagline: slot4BrandConfig.tagline || 'Your source for quality content',
     domain: slot4BrandConfig.domain,
     baseUrl: slot4BrandConfig.baseUrl,
   },
   nav: {
-    tagline: 'Independent reading platform',
+    tagline: 'Your source for quality content',
     primaryLinks: [
       { label: 'Articles', href: '/articles' },
       { label: 'Visuals', href: '/image-sharing' },
@@ -21,8 +21,8 @@ export const globalContent = {
     },
   },
   footer: {
-    tagline: 'Stories, resources, and discoverable posts',
-    description: 'A connected publishing surface for articles, visuals, listings, profiles, bookmarks, and downloadable resources.',
+    tagline: 'Articles, insights, and curated content',
+    description: `${slot4BrandConfig.siteName} is a trusted platform for publishing quality articles, business listings, and community-driven content across multiple categories.`,
     columns: [
       {
         title: 'Explore',
@@ -41,11 +41,11 @@ export const globalContent = {
         ],
       },
     ],
-    bottomNote: 'Built for clean discovery and connected publishing.',
+    bottomNote: 'Quality content, trusted by readers worldwide.',
   },
   commonLabels: {
-    readMore: 'Read more',
-    viewAll: 'View all',
+    readMore: 'Read More',
+    viewAll: 'View All',
     explore: 'Explore',
     latest: 'Latest',
     related: 'Related',
