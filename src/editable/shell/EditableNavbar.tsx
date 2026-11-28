@@ -20,17 +20,14 @@ export function EditableNavbar() {
 
   return (
     <header className="sticky top-0 z-50">
-      {/* Top date bar */}
-      <div className="bg-[#1a1a1a] px-4 py-1.5 text-xs text-gray-400">
-        <div className="mx-auto flex max-w-[var(--editable-container)] items-center justify-between">
-          <span>{new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</span>
-          <div className="flex items-center gap-4">
-            {session ? (
-              <span className="text-white">{session.name}</span>
-            ) : null}
+      {/* Top utility bar (signed-in viewers only) */}
+      {session ? (
+        <div className="bg-[#1a1a1a] px-4 py-1.5 text-xs text-gray-400">
+          <div className="mx-auto flex max-w-[var(--editable-container)] items-center justify-end">
+            <span className="text-white">{session.name}</span>
           </div>
         </div>
-      </div>
+      ) : null}
 
       {/* Main header with dark bg */}
       <div className="bg-[var(--editable-nav-bg)] text-[var(--editable-nav-text)]">
