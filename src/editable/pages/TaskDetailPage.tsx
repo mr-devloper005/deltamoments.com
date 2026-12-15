@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, ArrowUpRight, Bookmark, Building2, Camera, CheckCircle2, Download, ExternalLink, FileText, Globe2, Mail, MapPin, Phone, Star, Tag, UserRound } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Bookmark, Building2, Camera, CheckCircle2, Download, ExternalLink, FileText, Globe2, Mail, MapPin, Phone, Tag, UserRound } from 'lucide-react'
 import { buildPostMetadata, buildTaskMetadata } from '@/lib/seo'
 import { fetchArticleComments, fetchTaskPostBySlug, fetchTaskPosts } from '@/lib/task-data'
 import { dedupeUrls } from '@/editable/cards/PostCards'
@@ -119,13 +119,6 @@ function authorOf(post: SitePost) {
   return post.authorName || SITE_CONFIG.name
 }
 
-function dateOf(post: SitePost) {
-  if (!post.publishedAt) return ''
-  try {
-    return new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(post.publishedAt))
-  } catch { return '' }
-}
-
 export function TaskDetailView({ task, post, related, comments = [] }: { task: TaskKey; post: SitePost; related: SitePost[]; comments?: Array<{ id: string; name: string; comment: string; createdAt: string }> }) {
   return (
     <EditableSiteShell>
@@ -142,37 +135,11 @@ export function TaskDetailView({ task, post, related, comments = [] }: { task: T
   )
 }
 
-const hashStr = (value: string) => {
-  let h = 0
-  for (let i = 0; i < value.length; i += 1) h = (h * 31 + value.charCodeAt(i)) >>> 0
-  return h
-}
-const ratingOf = (post: SitePost) => {
-  const real = Number(getContent(post).rating)
-  if (real >= 1 && real <= 5) return Math.round(real * 10) / 10
-  return Math.round((3.7 + (hashStr(post.slug || post.id || post.title || 'x') % 13) / 10) * 10) / 10
-}
-const reviewsOf = (post: SitePost) => {
-  const real = Number(getContent(post).reviewCount ?? getContent(post).reviews)
-  if (real > 0) return Math.floor(real)
-  return 6 + (hashStr((post.slug || post.title || 'x') + 'r') % 480)
-}
-
 function DetailMeta({ post, category, center = false }: { post: SitePost; category?: string; center?: boolean }) {
-  const rating = ratingOf(post)
-  const filled = Math.round(rating)
   return (
     <div className={`mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 ${center ? 'justify-center' : ''}`}>
-      <span className="inline-flex items-center gap-[3px]">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <Star key={i} className={`h-4 w-4 ${i < filled ? 'fill-[var(--slot4-accent)] text-[var(--slot4-accent)]' : 'fill-gray-300 text-gray-300'}`} />
-        ))}
-      </span>
-      <span className="text-sm font-bold">{rating.toFixed(1)}</span>
-      <span className="text-sm text-gray-500">{reviewsOf(post)} reviews</span>
       {category ? (
         <>
-          <span className="h-1 w-1 rounded-full bg-gray-400" />
           <span className="rounded bg-[var(--slot4-accent)] px-2 py-0.5 text-[10px] font-bold text-white">{category}</span>
         </>
       ) : null}
@@ -206,10 +173,6 @@ function ArticleDetail({ post, related, comments }: { post: SitePost; related: S
           </div>
           <h1 className="editable-display mt-4 max-w-4xl text-3xl font-bold leading-[1.08] sm:text-4xl lg:text-[2.8rem]">{post.title}</h1>
           <div className="mt-2 h-[3px] w-12 bg-[var(--slot4-accent)]" />
-          <div className="mt-4 flex items-center gap-3 text-sm text-white/60">
-            <span className="font-bold text-white/80">{authorOf(post)}</span>
-            {dateOf(post) ? <><span>&middot;</span><span>{dateOf(post)}</span></> : null}
-          </div>
         </div>
       </div>
 

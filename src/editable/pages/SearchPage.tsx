@@ -65,13 +65,6 @@ function authorOf(post: SitePost) {
   return post.authorName || 'Editorial Team'
 }
 
-function dateOf(post: SitePost) {
-  if (!post.publishedAt) return ''
-  try {
-    return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(post.publishedAt))
-  } catch { return '' }
-}
-
 function SearchResultCard({ post, index }: { post: SitePost; index: number }) {
   const task = getPostTaskKey(post) as TaskKey | null
   const taskRoute = SITE_CONFIG.tasks.find((item) => item.key === task)?.route
@@ -94,10 +87,6 @@ function SearchResultCard({ post, index }: { post: SitePost; index: number }) {
         <span className="inline-block rounded bg-gray-200 px-2 py-0.5 text-[10px] font-bold uppercase text-gray-600">{taskLabel}</span>
         <h2 className="mt-2 line-clamp-2 text-lg font-bold leading-snug text-gray-900 group-hover:text-[var(--slot4-accent)]">{post.title}</h2>
         {summary ? <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-gray-600">{summary}</p> : null}
-        <div className="mt-3 flex items-center gap-2 text-xs text-gray-500">
-          <span>{authorOf(post)}</span>
-          {dateOf(post) ? <><span>&middot;</span><span>{dateOf(post)}</span></> : null}
-        </div>
       </div>
     </Link>
   )

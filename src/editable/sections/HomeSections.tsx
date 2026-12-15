@@ -40,15 +40,6 @@ function authorOf(post?: SitePost | null) {
   return post?.authorName || 'Editorial Team'
 }
 
-function dateOf(post?: SitePost | null) {
-  if (!post?.publishedAt) return ''
-  try {
-    return new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(post.publishedAt))
-  } catch {
-    return ''
-  }
-}
-
 const container = 'mx-auto w-full max-w-[var(--editable-container)] px-4 sm:px-6 lg:px-8'
 
 function latestPostImages(posts: SitePost[], max = 8) {
@@ -151,10 +142,6 @@ export function EditableHomeHero({ primaryTask, primaryRoute, posts, timeSection
                       {mainPost.title}
                     </h3>
                     <p className="mt-2 line-clamp-2 text-sm text-white/80">{getExcerpt(mainPost, 180)}</p>
-                    <div className="mt-3 flex items-center gap-3 text-xs text-white/70">
-                      <span>{authorOf(mainPost)}</span>
-                      {dateOf(mainPost) ? <><span>&middot;</span><span>{dateOf(mainPost)}</span></> : null}
-                    </div>
                   </div>
                 </div>
               </Link>
@@ -178,7 +165,6 @@ export function EditableHomeHero({ primaryTask, primaryRoute, posts, timeSection
                     ) : null}
                     <div className="absolute inset-x-0 bottom-0 p-3">
                       <h4 className="line-clamp-2 text-sm font-bold leading-snug text-white">{post.title}</h4>
-                      <p className="mt-1 text-[11px] text-white/60">{authorOf(post)} &middot; {dateOf(post)}</p>
                     </div>
                   </div>
                 </Link>
@@ -242,9 +228,6 @@ export function EditableStoryRail({ primaryTask, primaryRoute, posts }: HomeSect
               <h3 className="mt-2 line-clamp-2 text-sm font-bold leading-snug text-gray-800 group-hover:text-[var(--slot4-accent)]">
                 {post.title}
               </h3>
-              <p className="mt-1 text-xs text-gray-500">
-                {authorOf(post)} &middot; {dateOf(post)}
-              </p>
             </Link>
           ))}
         </div>
@@ -270,10 +253,6 @@ function ArticleCard({ post, href, showExcerpt = false }: { post: SitePost; href
         {showExcerpt ? (
           <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-gray-600">{getExcerpt(post, 160)}</p>
         ) : null}
-        <div className="mt-3 flex items-center gap-2 text-xs text-gray-500">
-          <span>{authorOf(post)}</span>
-          {dateOf(post) ? <><span>&middot;</span><span>{dateOf(post)}</span></> : null}
-        </div>
         <span className="mt-2 inline-block text-sm font-bold text-[var(--slot4-accent)]">Read More</span>
       </div>
     </Link>
@@ -291,7 +270,6 @@ function SidebarCard({ post, href }: { post: SitePost; href: string }) {
       </div>
       <div className="p-3">
         <h4 className="line-clamp-2 text-sm font-bold leading-snug text-gray-900 group-hover:text-[var(--slot4-accent)]">{post.title}</h4>
-        <p className="mt-1 text-xs text-gray-500">{authorOf(post)} &middot; {dateOf(post)}</p>
       </div>
     </Link>
   )
@@ -365,10 +343,6 @@ function CompactCard({ post, href }: { post: SitePost; href: string }) {
         <h3 className="line-clamp-2 text-sm font-bold leading-snug text-gray-900 group-hover:text-[var(--slot4-accent)]">
           {post.title}
         </h3>
-        <div className="mt-2 flex items-center gap-2 text-xs text-gray-500">
-          <span>{authorOf(post)}</span>
-          {dateOf(post) ? <><span>&middot;</span><span>{dateOf(post)}</span></> : null}
-        </div>
       </div>
     </Link>
   )

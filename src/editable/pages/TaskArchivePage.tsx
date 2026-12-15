@@ -63,13 +63,6 @@ function authorOf(post: SitePost) {
   return post.authorName || 'Editorial Team'
 }
 
-function dateOf(post: SitePost) {
-  if (!post.publishedAt) return ''
-  try {
-    return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(post.publishedAt))
-  } catch { return '' }
-}
-
 function pageHref(basePath: string, category: string, page: number) {
   const params = new URLSearchParams()
   if (category && category !== 'all') params.set('category', category)
@@ -216,10 +209,6 @@ function ArticleArchiveCard({ post, href, index }: { post: SitePost; href: strin
       <div className="p-4">
         <h2 className="editable-display line-clamp-2 text-base font-bold leading-snug">{post.title}</h2>
         <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-gray-500">{getSummary(post)}</p>
-        <div className="mt-3 flex items-center gap-2 text-xs text-gray-400">
-          <span>{authorOf(post)}</span>
-          {dateOf(post) ? <><span>&middot;</span><span>{dateOf(post)}</span></> : null}
-        </div>
       </div>
     </Link>
   )
